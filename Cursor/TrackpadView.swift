@@ -54,6 +54,8 @@ struct TrackpadView: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: TrackpadView
         private var lastMove = CGPoint.zero
+        private var lastMoveTime: CFTimeInterval = 0
+        private var smoothedSpeed: CGFloat = 0
         private var lastScrollY: CGFloat = 0
 
         init(parent: TrackpadView) {
@@ -64,16 +66,23 @@ struct TrackpadView: UIViewRepresentable {
             switch gesture.state {
             case .began:
                 lastMove = .zero
+                lastMoveTime = CACurrentMediaTime()
+                smoothedSpeed = 0
             case .changed:
+                let now = CACurrentMediaTime()
+                let dt = min(max(CGFloat(now - lastMoveTime), 0.004), 0.1)
+                lastMoveTime = now
                 let current = gesture.translation(in: gesture.view)
                 let dx = current.x - lastMove.x
                 let dy = current.y - lastMove.y
                 lastMove = current
-                let speed = hypot(dx, dy)
-                let gain = 1.5 + min(speed / 5, 2.5)
+                let instantSpeed = hypot(dx, dy) / dt
+                smoothedSpeed = smoothedSpeed * 0.65 + instantSpeed * 0.35
+                let gain = 1.5 + min(smoothedSpeed / 300, 2.5)
                 parent.onMove(dx * gain, dy * gain)
             case .ended, .cancelled, .failed:
                 lastMove = .zero
+                smoothedSpeed = 0
             default:
                 break
             }

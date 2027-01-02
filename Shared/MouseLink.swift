@@ -34,8 +34,8 @@ final class MouseLink: NSObject, ObservableObject {
     override init() {
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
-        // Bundle movement into one packet every 30 ms
-        timer = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
+        // Bundle movement into one packet every ~16 ms (60 Hz)
+        timer = Timer.scheduledTimer(withTimeInterval: 0.016, repeats: true) { [weak self] _ in
             self?.flush()
         }
     }

@@ -5,6 +5,8 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var last = CGSize.zero
+    @State private var lastMoveTime: CFTimeInterval = 0
+    @State private var smoothedSpeed = 0.0
     @State private var travelled = 0.0
     @State private var touchStart: Date?
     @State private var crown = 0.0
@@ -63,18 +65,26 @@ struct ContentView: View {
     private var trackpad: some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
+                let now = CFAbsoluteTimeGetCurrent()
                 if touchStart == nil {
                     touchStart = Date()
                     last = .zero
+                    lastMoveTime = now
+                    smoothedSpeed = 0
                     travelled = 0
                 }
+                let dt = min(max(now - lastMoveTime, 0.004), 0.1)
+                lastMoveTime = now
                 let dx = value.translation.width - last.width
                 let dy = value.translation.height - last.height
                 last = value.translation
-                travelled += hypot(dx, dy)
+                let distance = hypot(dx, dy)
+                travelled += distance
 
-                // Faster swipes move the cursor further
-                let gain = 1.5 + min(hypot(dx, dy) / 5, 2.5)
+                // Time-normalized, smoothed acceleration so uneven touch intervals don't jitter
+                let instantSpeed = distance / dt
+                smoothedSpeed = smoothedSpeed * 0.65 + instantSpeed * 0.35
+                let gain = 1.5 + min(smoothedSpeed / 300, 2.5)
                 if travelled > 4 { link.move(dx: dx * gain, dy: dy * gain) }
             }
             .onEnded { _ in
@@ -83,6 +93,7 @@ struct ContentView: View {
                     link.click(held < 0.4 ? .leftClick : .rightClick)
                 }
                 touchStart = nil
+                smoothedSpeed = 0
             }
     }
 }
